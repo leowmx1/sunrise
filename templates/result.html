@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>计算结果 - 日出日落计算</title>
+    
+    <!-- 添加favicon配置 -->
+    <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" type="image/x-icon">
+    <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}" type="image/x-icon">
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f5f5f5;
+        }
+        .result-card {
+            border-radius: 15px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            background-color: #fff;
+            margin-top: 30px;
+        }
+        .card-header {
+            border-radius: 15px 15px 0 0 !important;
+            padding: 20px;
+        }
+        .card-body {
+            padding: 25px;
+        }
+        .result-value {
+            color: #dc3545;
+            font-weight: bold;
+        }
+        .return-btn {
+            margin-top: 20px;
+        }
+        #sunPathChart {
+            height: 400px;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="row justify-content-center">
+            <div class="col-md-10">
+                <div class="result-card">
+                    <div class="card-header bg-primary text-white">
+                        <h2 class="mb-0">日出日落计算结果</h2>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h4>地理位置</h4>
+                                <p class="fs-5">{{ city }}</p>
+                                
+                                <h4>计算日期</h4>
+                                <p class="fs-5">{{ date }}</p>
+                            </div>
+                            <div class="col-md-6">
+                                <h4>日出时间</h4>
+                                <p class="fs-5 result-value">{{ sunrise }}</p>
+                                
+                                <h4>日落时间</h4>
+                                <p class="fs-5 result-value">{{ sunset }}</p>
+                                
+                                <h4>白天长度</h4>
+                                <p class="fs-5 result-value">{{ day_length }}</p>
+                            </div>
+                        </div>
+                        
+                        <!-- 太阳轨迹图 -->
+                        <div class="row mt-4">
+                            <div class="col-12">
+                                <h4>太阳轨迹图</h4>
+                                <div id="sunPathChart"></div>
+                            </div>
+                        </div>
+                        
+                        <div class="text-center return-btn">
+                            <a href="/" class="btn btn-primary btn-lg">返回首页</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 添加Chart.js库 -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- 太阳轨迹图脚本 -->
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // 从Python后端获取数据
+        const sunPositions = {{ sun_positions|tojson|safe }};
+        
+        // 检查是否有数据
+        if (sunPositions && sunPositions.length > 0) {
+            console.log("太阳位置数据:", sunPositions);
+            
+            // 提取数据
+            const times = sunPositions.map(pos => pos.time);
+            const elevations = sunPositions.map(pos => pos.elevation);
+            const azimuths = sunPositions.map(pos => pos.azimuth);
+            
+            // 获取画布
+            const ctx = document.getElementById('sunPathChart').getContext('2d');
+            
+            // 创建图表
+            const sunPathChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: times,
+                    datasets: [
+                        {
+                            label: '太阳高度角 (°)',
+                            data: elevations,
+                            borderColor: 'rgba(255, 99, 132, 1)',
+                            backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                            borderWidth: 2,
+                            fill: true,
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: '太阳方位角 (°)',
+                            data: azimuths,
+                            borderColor: 'rgba(54, 162, 235, 1)',
+                            backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                            borderWidth: 2,
+                            fill: true,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: '太阳一日运行轨迹',
+                            font: {
+                                size: 16
+                            }
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        },
+                        legend: {
+                            position: 'top',
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: '太阳高度角 (°)'
+                            },
+                            min: 0,
+                            max: Math.max(...elevations) + 10,
+                            ticks: {
+                                stepSize: 10
+                            }
+                        },
+                        y1: {
+                            position: 'right',
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: '太阳方位角 (°)'
+                            },
+                            min: 0,
+                            max: 360,
+                            grid: {
+                                drawOnChartArea: false,
+                            },
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: '时间'
+                            }
+                        }
+                    }
+                }
+            });
+        } else {
+            console.error("没有太阳位置数据");
+            document.getElementById('sunPathChart').innerHTML = '<div class="alert alert-warning">无法显示太阳轨迹图，数据不可用</div>';
+        }
+    });
+    </script>
+</body>
+</html> 

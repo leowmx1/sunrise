@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>地图选择位置 - 日出日落计算器</title>
+    
+    <!-- 添加favicon配置 -->
+    <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" type="image/x-icon">
+    <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}" type="image/x-icon">
+    
+    <link rel="stylesheet" href="https://www.leibeibei.cn/static/cdn_bootstrap/bootstrap523.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script type="text/javascript" src="https://api.map.baidu.com/api?v=3.0&ak=5dMFN2UwIkLHrlPOhlVW3cen5osrIWJK"></script>
+    <style>
+        body {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            margin: 0;
+            padding: 0;
+            background-color: #f8f9fa;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .header {
+            background: linear-gradient(90deg, #1e3c72, #2a5298);
+            color: white;
+            padding: 16px 0;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            z-index: 100;
+        }
+        .header h1 {
+            font-size: 1.8rem;
+            margin: 0;
+            font-weight: 600;
+        }
+        .content-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+        #map-container {
+            flex: 1;
+            position: relative;
+            transition: all 0.3s ease;
+        }
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+        .sidebar {
+            width: 380px;
+            background-color: white;
+            padding: 25px;
+            box-shadow: -5px 0 20px rgba(0, 0, 0, 0.1);
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            transition: all 0.3s ease;
+        }
+        .control-panel {
+            background-color: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+            margin-bottom: 25px;
+            padding: 20px;
+        }
+        .panel-title {
+            font-size: 1.2rem;
+            color: #1e3c72;
+            margin-bottom: 16px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+        }
+        .panel-title i {
+            margin-right: 10px;
+        }
+        .form-label {
+            font-weight: 500;
+            color: #2c3e50;
+            margin-bottom: 8px;
+        }
+        .form-control, .form-select {
+            border-radius: 8px;
+            padding: 12px;
+            border: 1px solid #ced4da;
+            margin-bottom: 15px;
+            transition: all 0.2s;
+        }
+        .form-control:focus, .form-select:focus {
+            box-shadow: 0 0 0 0.25rem rgba(42, 82, 152, 0.25);
+            border-color: #2a5298;
+        }
+        .btn-primary {
+            background-color: #1e3c72;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+        .btn-primary:hover {
+            background-color: #15294d;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+        .btn-secondary {
+            background-color: #6c757d;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+        .btn-secondary:hover {
+            background-color: #5a6268;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+        .location-display {
+            font-size: 1.1rem;
+            padding: 16px;
+            background-color: #f0f5ff;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid #1e3c72;
+        }
+        .location-value {
+            font-weight: 600;
+            color: #1e3c72;
+        }
+        .map-instructions {
+            background-color: rgba(255, 255, 255, 0.95);
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            max-width: 320px;
+            z-index: 1000;
+            border-left: 4px solid #1e3c72;
+        }
+        .map-instructions h4 {
+            color: #1e3c72;
+            font-size: 1.1rem;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+        }
+        .map-instructions h4 i {
+            margin-right: 8px;
+        }
+        .map-instructions p {
+            margin-bottom: 0;
+            font-size: 0.95rem;
+            color: #4a4a4a;
+        }
+        .search-controls {
+            margin-bottom: 20px;
+        }
+        .search-box {
+            position: relative;
+            margin-bottom: 15px;
+        }
+        .search-box .form-control {
+            padding-left: 38px;
+        }
+        .search-icon {
+            position: absolute;
+            left: 12px;
+            top: 12px;
+            color: #6c757d;
+        }
+        #search-results {
+            max-height: 240px;
+            overflow-y: auto;
+            margin-top: 15px;
+            border-radius: 8px;
+            border: 1px solid #ced4da;
+        }
+        .result-item {
+            padding: 12px 15px;
+            border-bottom: 1px solid #eee;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .result-item:hover {
+            background-color: #f0f5ff;
+        }
+        .result-item:last-child {
+            border-bottom: none;
+        }
+        .result-title {
+            font-weight: 500;
+            color: #2c3e50;
+            margin-bottom: 4px;
+        }
+        .result-address {
+            font-size: 0.85rem;
+            color: #6c757d;
+        }
+        .toggle-sidebar {
+            position: absolute;
+            top: 20px;
+            right: -15px;
+            width: 30px;
+            height: 60px;
+            background: #1e3c72;
+            border-radius: 0 8px 8px 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            cursor: pointer;
+            z-index: 1000;
+            box-shadow: 2px 0 8px rgba(0, 0, 0, 0.2);
+            transition: all 0.3s;
+        }
+        .toggle-sidebar:hover {
+            background: #15294d;
+        }
+        .sidebar-collapsed {
+            margin-left: -380px;
+        }
+        .sidebar-toggle-icon {
+            transition: transform 0.3s;
+        }
+        .rotated {
+            transform: rotate(180deg);
+        }
+        .coordinates-display {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+        }
+        .coordinate-label {
+            font-weight: 500;
+            color: #4a4a4a;
+        }
+        .scrollable-area {
+            max-height: calc(100vh - 130px);
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+        .scrollable-area::-webkit-scrollbar {
+            width: 6px;
+        }
+        .scrollable-area::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+        .scrollable-area::-webkit-scrollbar-thumb {
+            background: #c1c1c1;
+            border-radius: 10px;
+        }
+        .scrollable-area::-webkit-scrollbar-thumb:hover {
+            background: #888;
+        }
+        @media (max-width: 992px) {
+            .sidebar {
+                width: 320px;
+            }
+            .sidebar-collapsed {
+                margin-left: -320px;
+            }
+        }
+        @media (max-width: 768px) {
+            .content-container {
+                flex-direction: column;
+            }
+            .sidebar {
+                width: 100%;
+                height: 40%;
+                box-shadow: 0 -5px 20px rgba(0, 0, 0, 0.1);
+            }
+            .sidebar-collapsed {
+                margin-left: 0;
+                height: 0;
+                padding: 0;
+                overflow: hidden;
+            }
+            #map-container {
+                height: 60%;
+            }
+            .toggle-sidebar {
+                top: 0;
+                right: 20px;
+                width: 40px;
+            height: 30px;
+                border-radius: 0 0 8px 8px;
+            }
+        }
+        /* 加载指示器样式 */
+        .loader-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            visibility: hidden;
+            opacity: 0;
+            transition: all 0.3s;
+        }
+        .loader-overlay.show {
+            visibility: visible;
+            opacity: 1;
+        }
+        .loader-content {
+            background-color: white;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+        .loader-spinner {
+            width: 60px;
+            height: 60px;
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid #1e3c72;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <div class="d-flex justify-content-between align-items-center">
+                <h1><i class="fas fa-map-marked-alt me-2"></i>地图选择位置</h1>
+                <a href="{{ url_for('index') }}" class="btn btn-outline-light btn-sm">
+                    <i class="fas fa-arrow-left me-1"></i>返回首页
+                </a>
+            </div>
+        </div>
+    </header>
+    
+    <div class="content-container">
+        <div id="map-container">
+            <div id="map"></div>
+            
+            <div class="map-instructions">
+                <h4><i class="fas fa-info-circle"></i>使用说明</h4>
+                <p>点击地图任意位置选择经纬度坐标，或使用右侧搜索栏查找地点。</p>
+            </div>
+        </div>
+        
+        <div class="sidebar">
+            <div class="toggle-sidebar" id="toggle-sidebar">
+                <i class="fas fa-chevron-left sidebar-toggle-icon"></i>
+            </div>
+            
+            <div class="scrollable-area">
+                <div class="control-panel">
+                    <h3 class="panel-title"><i class="fas fa-search"></i>搜索位置</h3>
+                    <div class="search-controls">
+                        <div class="search-box">
+                            <i class="fas fa-search search-icon"></i>
+                            <input type="text" class="form-control" id="search-input" placeholder="输入地点名称、地址..." aria-label="搜索位置">
+                        </div>
+                        <button class="btn btn-primary w-100" id="search-button">
+                            <i class="fas fa-search me-2"></i>搜索
+                        </button>
+                    </div>
+                    <div id="search-results"></div>
+                </div>
+                
+                <div class="control-panel">
+                    <h3 class="panel-title"><i class="fas fa-map-pin"></i>选定位置</h3>
+                    <div class="location-display">
+                        <div class="coordinates-display">
+                            <span class="coordinate-label">纬度:</span>
+                            <span class="location-value" id="selected-lat">尚未选择</span>
+                        </div>
+                        <div class="coordinates-display">
+                            <span class="coordinate-label">经度:</span>
+                            <span class="location-value" id="selected-lng">尚未选择</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="control-panel">
+                    <h3 class="panel-title"><i class="fas fa-calculator"></i>时间设置</h3>
+                    <form id="calculate-form" action="{{ url_for('global_sunrise') }}" method="get">
+                        <input type="hidden" id="lat-input" name="lat" value="">
+                        <input type="hidden" id="lon-input" name="lon" value="">
+                        
+                        <div class="mb-3">
+                            <label for="date-input" class="form-label">日期:</label>
+                            <input type="date" class="form-control" id="date-input" name="date" required>
+                        </div>
+                        
+                        <div class="mb-4">
+                            <label for="tz-select" class="form-label">时区:</label>
+                            <select class="form-select" id="tz-select" name="tz">
+                                {% for key, value in tz_list.items() %}
+                                <option value="{{ value }}">{{ key }}</option>
+                    {% endfor %}
+                            </select>
+                        </div>
+                        
+                        <button type="submit" class="btn btn-primary w-100" id="calculate-button" disabled>
+                            <i class="fas fa-sun me-2"></i>计算日出日落时间
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 加载指示器 -->
+    <div class="loader-overlay" id="loader">
+        <div class="loader-content">
+            <div class="loader-spinner"></div>
+            <h4>正在计算中...</h4>
+            <p class="text-muted">请稍候，我们正在获取日出日落数据</p>
+        </div>
+    </div>
+    
+    <script src="https://www.leibeibei.cn/static/cdn_bootstrap/bootstrap523.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // 默认填充今天日期
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('date-input').value = today;
+            
+            // 初始化地图
+            const map = new BMap.Map("map");
+            // 初始默认位置（如果获取当前位置失败时使用）
+            const defaultPoint = new BMap.Point(116.404, 39.915); // 默认北京中心
+            map.centerAndZoom(defaultPoint, 12);
+            map.enableScrollWheelZoom();
+            map.addControl(new BMap.NavigationControl());
+            map.addControl(new BMap.ScaleControl());
+            
+            // 尝试获取用户当前位置
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(function(position) {
+                    // 浏览器原生的位置获取是WGS84坐标系，需要转换为百度坐标系
+                    const currentLat = position.coords.latitude;
+                    const currentLng = position.coords.longitude;
+                    
+                    // 使用百度地图API进行坐标系转换
+                    // 创建坐标转换器实例
+                    const convertor = new BMap.Convertor();
+                    const pointArr = [];
+                    const wgs84Point = new BMap.Point(currentLng, currentLat);
+                    pointArr.push(wgs84Point);
+                    
+                    convertor.translate(pointArr, 1, 5, function(data) {
+                        if (data.status === 0) {
+                            const baiduPoint = data.points[0];
+                            map.centerAndZoom(baiduPoint, 15);
+                            
+                            // 在当前位置放置标记
+                            const marker = new BMap.Marker(baiduPoint);
+    		map.addOverlay(marker);
+                            
+                            // 信息窗口
+                            const infoWindow = new BMap.InfoWindow("当前位置", {
+                                width: 100,
+                                height: 30,
+                                title: "您在这里",
+                                enableMessage: false
+                            });
+                            marker.openInfoWindow(infoWindow);
+                            
+                            // 更新坐标显示
+                            document.getElementById('selected-lat').innerText = baiduPoint.lat.toFixed(6);
+                            document.getElementById('selected-lng').innerText = baiduPoint.lng.toFixed(6);
+                            
+                            document.getElementById('lat-input').value = baiduPoint.lat;
+                            document.getElementById('lon-input').value = baiduPoint.lng;
+                            
+                            document.getElementById('calculate-button').disabled = false;
+                        }
+                    });
+                }, function(error) {
+                    console.log("获取位置失败: ", error.message);
+                    // 提示用户位置获取失败
+                    const statusInfo = document.createElement('div');
+                    statusInfo.className = 'alert alert-warning';
+                    statusInfo.innerHTML = '<i class="fas fa-exclamation-triangle me-2"></i>无法获取您的当前位置，请手动在地图上选择。';
+                    document.querySelector('.sidebar .scrollable-area').prepend(statusInfo);
+                    
+                    // 3秒后自动消失
+                    setTimeout(() => {
+                        statusInfo.remove();
+                    }, 3000);
+                }, {
+                    enableHighAccuracy: true,
+                    timeout: 5000,
+                    maximumAge: 0
+                });
+            } else {
+                console.log("浏览器不支持地理定位");
+                // 提示用户浏览器不支持位置获取
+                const statusInfo = document.createElement('div');
+                statusInfo.className = 'alert alert-warning';
+                statusInfo.innerHTML = '<i class="fas fa-exclamation-triangle me-2"></i>您的浏览器不支持位置获取功能，请手动在地图上选择位置。';
+                document.querySelector('.sidebar .scrollable-area').prepend(statusInfo);
+            }
+            
+            // 点击地图选择位置
+            map.addEventListener("click", function(e) {
+                map.clearOverlays();
+                const marker = new BMap.Marker(e.point);
+                map.addOverlay(marker);
+                
+                document.getElementById('selected-lat').innerText = e.point.lat.toFixed(6);
+                document.getElementById('selected-lng').innerText = e.point.lng.toFixed(6);
+                
+                document.getElementById('lat-input').value = e.point.lat;
+                document.getElementById('lon-input').value = e.point.lng;
+                
+                document.getElementById('calculate-button').disabled = false;
+            });
+            
+            // 侧边栏折叠控制
+            const toggleSidebar = document.getElementById('toggle-sidebar');
+            const sidebar = document.querySelector('.sidebar');
+            const toggleIcon = document.querySelector('.sidebar-toggle-icon');
+            
+            toggleSidebar.addEventListener('click', function() {
+                sidebar.classList.toggle('sidebar-collapsed');
+                toggleIcon.classList.toggle('rotated');
+            });
+            
+            // 搜索功能
+            const searchButton = document.getElementById('search-button');
+            const searchInput = document.getElementById('search-input');
+            const searchResults = document.getElementById('search-results');
+            
+            searchButton.addEventListener('click', function() {
+                const keyword = searchInput.value.trim();
+                if (keyword === '') return;
+                
+                const local = new BMap.LocalSearch(map, {
+                    renderOptions: {
+                        map: map,
+                        panel: searchResults,
+                        autoViewport: true
+                    },
+                    pageCapacity: 8,
+                    onSearchComplete: function(results) {
+                        if (local.getStatus() === BMAP_STATUS_SUCCESS) {
+                            searchResults.innerHTML = '';
+                            
+                            for (let i = 0; i < results.getCurrentNumPois(); i++) {
+                                const poi = results.getPoi(i);
+                                const resultItem = document.createElement('div');
+                                resultItem.className = 'result-item';
+                                
+                                const titleDiv = document.createElement('div');
+                                titleDiv.className = 'result-title';
+                                titleDiv.textContent = poi.title;
+                                
+                                const addressDiv = document.createElement('div');
+                                addressDiv.className = 'result-address';
+                                addressDiv.textContent = poi.address;
+                                
+                                resultItem.appendChild(titleDiv);
+                                resultItem.appendChild(addressDiv);
+                                
+                                resultItem.addEventListener('click', function() {
+    			map.clearOverlays();
+                                    const marker = new BMap.Marker(poi.point);
+    			map.addOverlay(marker);
+                                    map.centerAndZoom(poi.point, 15);
+                                    
+                                    document.getElementById('selected-lat').innerText = poi.point.lat.toFixed(6);
+                                    document.getElementById('selected-lng').innerText = poi.point.lng.toFixed(6);
+                                    
+                                    document.getElementById('lat-input').value = poi.point.lat;
+                                    document.getElementById('lon-input').value = poi.point.lng;
+                                    
+                                    document.getElementById('calculate-button').disabled = false;
+                                });
+                                
+                                searchResults.appendChild(resultItem);
+                            }
+                        } else {
+                            searchResults.innerHTML = '<div class="p-3 text-center text-muted">未找到相关结果</div>';
+                        }
+                    }
+                });
+                
+                local.search(keyword);
+            });
+            
+            // 按回车键触发搜索
+            searchInput.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    searchButton.click();
+                }
+            });
+            
+            // 表单提交加载指示器
+            const form = document.getElementById('calculate-form');
+            const loader = document.getElementById('loader');
+            
+            form.addEventListener('submit', function() {
+                loader.classList.add('show');
+            });
+        });
+    </script>
+</body>
+</html>

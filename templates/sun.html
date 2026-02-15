@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>太阳位置 - 日出日落计算</title>
+    
+    <!-- 添加favicon配置 -->
+    <link rel="icon" href="{{ url_for('static', filename='favicon.ico') }}" type="image/x-icon">
+    <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}" type="image/x-icon">
+    
+    <link rel="stylesheet" href="https://www.leibeibei.cn/static/cdn_bootstrap/bootstrap523.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #fdfcfb 0%, #e2d1c3 100%);
+            min-height: 100vh;
+            padding: 30px 0;
+        }
+        .container {
+            max-width: 900px;
+        }
+        .card {
+            border-radius: 15px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            border: none;
+        }
+        .card-header {
+            background: linear-gradient(90deg, #ff7e5f, #feb47b);
+            color: white;
+            border-bottom: none;
+            padding: 15px 20px;
+        }
+        .sunrise-sunset-card {
+            transition: transform 0.3s;
+            border-radius: 10px;
+            background-color: #fff;
+            height: 100%;
+        }
+        .sunrise-sunset-card:hover {
+            transform: translateY(-5px);
+        }
+        .btn-back {
+            background: #4a6fa5;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 20px;
+            transition: all 0.3s;
+            color: white;
+        }
+        .btn-back:hover {
+            background: #375a8b;
+            transform: translateX(-5px);
+            color: white;
+        }
+        .time-display {
+            font-size: 2rem;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        .location-info {
+            color: #7f8c8d;
+            font-size: 1.1rem;
+        }
+        .day-length {
+            font-weight: 500;
+            color: #34495e;
+            padding: 10px;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+        }
+        .sun-icon-container {
+            margin-bottom: 15px;
+            height: 70px;
+            position: relative;
+        }
+        .sunrise-icon {
+            color: #f6b93b;
+        }
+        .sunset-icon {
+            color: #ff7e5f;
+        }
+        .horizon {
+            width: 100px;
+            height: 2px;
+            background-color: #34495e;
+            position: absolute;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+        .sun-arrow-container {
+            position: relative;
+            width: 100px;
+            height: 70px;
+            margin: 0 auto;
+        }
+        .sun-icon {
+            position: absolute;
+            font-size: 30px;
+        }
+        .arrow-icon {
+            position: absolute;
+            font-size: 20px;
+            color: #34495e;
+        }
+        /* 日出布局 */
+        .sunrise .sun-icon {
+            bottom: 20px;
+            left: 40px;
+        }
+        .sunrise .arrow-icon {
+            bottom: 45px;
+            left: 42px;
+            transform: rotate(-45deg);
+        }
+        /* 日落布局 */
+        .sunset .sun-icon {
+            top: 20px;
+            left: 40px;
+        }
+        .sunset .arrow-icon {
+            top: 45px;
+            left: 42px;
+            transform: rotate(45deg);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card mb-5">
+            <div class="card-header">
+                <h2 class="text-center mb-0">日出日落时间计算结果</h2>
+            </div>
+            
+            <div class="card-body p-4">
+                <div class="text-center mb-4">
+                    <p class="location-info mb-3">
+                        <i class="fas fa-map-marker-alt me-2"></i>位置信息: {{ loc }}
+                    </p>
+                    <p class="location-info mb-3">
+                        <i class="fas fa-location-dot me-2"></i>坐标: 纬度 {{ lat }} °, 经度 {{ lon }} °
+                    </p>
+                    <p class="location-info mb-3">
+                        <i class="fas fa-calendar-alt me-2"></i>日期: {{ date }}
+                    </p>
+                    <p class="location-info mb-3">
+                        <i class="fas fa-clock me-2"></i>时区: UTC{{ tz }}
+                    </p>
+                    <div class="day-length d-inline-block">
+                        <i class="fas fa-sun me-2"></i>白天长度: <strong>{{ day_length }}</strong>
+                    </div>
+                </div>
+                
+                <div class="row g-4">
+                    <div class="col-md-6">
+                        <div class="sunrise-sunset-card p-4 text-center">
+                            <div class="sun-icon-container">
+                                <div class="sun-arrow-container sunrise">
+                                    <div class="horizon"></div>
+                                    <i class="fas fa-sun sunrise-icon sun-icon"></i>
+                                    <i class="fas fa-arrow-up arrow-icon"></i>
+                                </div>
+                            </div>
+                            <h3>日出时间</h3>
+                            <div class="time-display mb-3">{{ sunrise }}</div>
+                            <p class="text-muted">太阳从地平线升起的时间</p>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="sunrise-sunset-card p-4 text-center">
+                            <div class="sun-icon-container">
+                                <div class="sun-arrow-container sunset">
+                                    <div class="horizon"></div>
+                                    <i class="fas fa-sun sunset-icon sun-icon"></i>
+                                    <i class="fas fa-arrow-down arrow-icon"></i>
+                                </div>
+                            </div>
+                            <h3>日落时间</h3>
+                            <div class="time-display mb-3">{{ sunset }}</div>
+                            <p class="text-muted">太阳落入地平线的时间</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card-footer bg-white text-center py-3">
+                <a href="{{ url_for('index') }}" class="btn btn-back">
+                    <i class="fas fa-arrow-left me-2"></i>返回首页
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- 在现有内容之后添加太阳轨迹图部分 -->
+    <div class="container mt-4">
+        <div class="row">
+            <div class="col-md-12">
+                <div class="card mb-4">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0">太阳轨迹图</h5>
+                    </div>
+                    <div class="card-body">
+                        <canvas id="sunPathChart" width="800" height="400"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://www.leibeibei.cn/static/cdn_bootstrap/bootstrap523.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+    <script>
+    // 确保DOM完全加载后再执行
+    window.addEventListener('load', function() {
+        console.log("窗口已完全加载");
+        
+        try {
+            // 获取canvas元素
+            var canvas = document.getElementById('sunPathChart');
+            console.log("Canvas元素:", canvas);
+            
+            if (!canvas) {
+                console.error("找不到ID为sunPathChart的canvas元素");
+                return;
+            }
+            
+            // 确保canvas可见且有尺寸
+            if (canvas.offsetWidth === 0 || canvas.offsetHeight === 0) {
+                console.error("Canvas元素没有尺寸", canvas.offsetWidth, canvas.offsetHeight);
+                canvas.style.width = '100%';
+                canvas.style.height = '400px';
+                canvas.width = canvas.offsetWidth;
+                canvas.height = canvas.offsetHeight;
+            }
+            
+            // 获取2D上下文
+            var ctx = canvas.getContext('2d');
+            if (!ctx) {
+                console.error("无法获取canvas上下文");
+                return;
+            }
+            
+            // 从Python后端获取数据
+            var sunPositions = {{ sun_positions|tojson|safe }};
+            console.log("太阳位置数据:", sunPositions);
+            
+            // 检查是否有数据
+            if (!sunPositions || sunPositions.length === 0) {
+                console.error("没有太阳位置数据");
+                
+                // 创建示例数据
+                sunPositions = [
+                    {'time': '06:00', 'elevation': 10, 'azimuth': 90},
+                    {'time': '09:00', 'elevation': 30, 'azimuth': 135},
+                    {'time': '12:00', 'elevation': 60, 'azimuth': 180},
+                    {'time': '15:00', 'elevation': 30, 'azimuth': 225},
+                    {'time': '18:00', 'elevation': 10, 'azimuth': 270}
+                ];
+                console.log("使用示例数据:", sunPositions);
+            }
+            
+            // 提取数据
+            var times = [];
+            var elevations = [];
+            var azimuths = [];
+            
+            for (var i = 0; i < sunPositions.length; i++) {
+                times.push(sunPositions[i].time);
+                elevations.push(sunPositions[i].elevation);
+                azimuths.push(sunPositions[i].azimuth);
+            }
+            
+            // 创建图表
+            var myChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: times,
+                    datasets: [
+                        {
+                            label: '太阳高度角 (°)',
+                            data: elevations,
+                            borderColor: 'rgba(255, 99, 132, 1)',
+                            backgroundColor: 'rgba(255, 99, 132, 0.2)',
+                            borderWidth: 2,
+                            fill: true,
+                            tension: 0.3,
+                            yAxisID: 'y'
+                        },
+                        {
+                            label: '太阳方位角 (°)',
+                            data: azimuths,
+                            borderColor: 'rgba(54, 162, 235, 1)',
+                            backgroundColor: 'rgba(54, 162, 235, 0.2)',
+                            borderWidth: 2,
+                            fill: true,
+                            tension: 0.3,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: '太阳一日运行轨迹',
+                            font: {
+                                size: 16
+                            }
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false
+                        },
+                        legend: {
+                            position: 'top',
+                        }
+                    },
+                    scales: {
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            title: {
+                                display: true,
+                                text: '太阳高度角 (°)'
+                            },
+                            min: 0,
+                            suggestedMax: 90
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            title: {
+                                display: true,
+                                text: '太阳方位角 (°)'
+                            },
+                            min: 0,
+                            max: 360,
+                            grid: {
+                                drawOnChartArea: false,
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: '时间'
+                            }
+                        }
+                    }
+                }
+            });
+            
+            console.log("图表创建成功");
+        } catch (error) {
+            console.error("创建图表时出错:", error);
+            var chartContainer = document.getElementById('sunPathChart');
+            if (chartContainer) {
+                var errorMsg = document.createElement('div');
+                errorMsg.className = 'alert alert-danger mt-3';
+                errorMsg.textContent = '创建图表时出错: ' + error.message;
+                chartContainer.parentNode.appendChild(errorMsg);
+            }
+        }
+    });
+
+    // 额外的检查，确保Chart.js已正确加载
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log("DOM内容已加载");
+        console.log("Chart.js是否可用:", typeof Chart !== 'undefined');
+        
+        // 检查canvas元素是否存在
+        var canvas = document.getElementById('sunPathChart');
+        console.log("初步检查Canvas元素:", canvas);
+    });
+    </script>
+</body>
+</html>

@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>采光时间计算结果 - 日出日落计算器</title>
+    <link rel="stylesheet" href="https://www.leibeibei.cn/static/cdn_bootstrap/bootstrap523.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            background: linear-gradient(135deg, #f6d365 0%, #fda085 100%);
+            min-height: 100vh;
+            padding: 40px 0;
+        }
+        .container {
+            max-width: 900px;
+        }
+        .card {
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+            border: none;
+        }
+        .card-header {
+            background: linear-gradient(90deg, #ff9a44, #fc6076);
+            color: white;
+            border-bottom: none;
+            padding: 20px;
+        }
+        .card-title {
+            font-size: 1.8rem;
+            margin-bottom: 0;
+            font-weight: 600;
+        }
+        .card-body {
+            padding: 30px;
+        }
+        .btn-primary {
+            background: linear-gradient(90deg, #ff9a44, #fc6076);
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            transition: all 0.3s;
+            font-weight: 500;
+            color: white;
+        }
+        .btn-primary:hover {
+            background: linear-gradient(90deg, #ff8a3c, #fc4f69);
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            color: white;
+        }
+        .result-section {
+            background-color: #f8f9fa;
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 25px;
+        }
+        .result-title {
+            color: #2c3e50;
+            font-weight: 600;
+            margin-bottom: 20px;
+            font-size: 1.4rem;
+        }
+        .result-value {
+            font-size: 2.2rem;
+            font-weight: 700;
+            color: #fc6076;
+            text-align: center;
+            margin: 20px 0;
+        }
+        .result-label {
+            text-align: center;
+            color: #6c757d;
+            font-size: 1.1rem;
+            margin-bottom: 20px;
+        }
+        .info-card {
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+            background-color: #fff;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        }
+        .info-title {
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 5px;
+            display: flex;
+            align-items: center;
+        }
+        .info-title i {
+            margin-right: 8px;
+            color: #ff9a44;
+        }
+        .info-value {
+            font-weight: 500;
+        }
+        .daylight-chart {
+            width: 100%;
+            height: 250px;
+            margin: 20px 0;
+            background-color: #fff;
+            border-radius: 10px;
+            padding: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        }
+        .explanation-box {
+            background-color: #fff8f0;
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        .explanation-title {
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+        }
+        .explanation-title i {
+            margin-right: 10px;
+            color: #ff9a44;
+        }
+        .daylight-diagram {
+            max-width: 100%;
+            height: auto;
+            display: block;
+            margin: 20px auto;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+        }
+        .footer-buttons {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 30px;
+        }
+        .progress {
+            height: 10px;
+            border-radius: 5px;
+            margin-bottom: 5px;
+        }
+        .progress-bar {
+            background: linear-gradient(90deg, #ff9a44, #fc6076);
+        }
+        .progress-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.9rem;
+            color: #6c757d;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <div class="card-header">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h1 class="card-title">
+                        <i class="fas fa-lightbulb me-2"></i>采光时间计算结果
+                    </h1>
+                    <a href="{{ url_for('daylight_calculator') }}" class="btn btn-outline-light btn-sm">
+                        <i class="fas fa-calculator me-1"></i>重新计算
+                    </a>
+                </div>
+            </div>
+            
+            <div class="card-body">
+                <div class="result-section">
+                    <div class="result-value">{{ total_daylight_hours }}</div>
+                    <div class="result-label">总采光时间</div>
+                    
+                    <div class="progress">
+                        <div class="progress-bar" role="progressbar" style="width: {{ daylight_percentage }}%"></div>
+                    </div>
+                    <div class="progress-label">
+                        <span>0小时</span>
+                        <span>{{ max_possible_hours }}小时</span>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="info-card">
+                            <div class="info-title"><i class="fas fa-map-marker-alt"></i>地理位置</div>
+                            <div class="info-value">{{ city }}</div>
+                        </div>
+                        
+                        <div class="info-card">
+                            <div class="info-title"><i class="fas fa-calendar-alt"></i>计算日期</div>
+                            <div class="info-value">{{ date }}</div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="info-card">
+                            <div class="info-title"><i class="fas fa-sun"></i>日出时间</div>
+                            <div class="info-value">{{ sunrise }}</div>
+                        </div>
+                        
+                        <div class="info-card">
+                            <div class="info-title"><i class="fas fa-moon"></i>日落时间</div>
+                            <div class="info-value">{{ sunset }}</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="daylight-chart">
+                    <canvas id="daylightChart"></canvas>
+                </div>
+                
+                <div class="explanation-box">
+                    <h3 class="explanation-title"><i class="fas fa-info-circle"></i>采光分析说明</h3>
+                    <p>{{ explanation }}</p>
+                    
+                    {% if has_obstacle %}
+                    <p>考虑到距离为 {{ obstacle_distance }}m 的 {{ obstacle_height }}m 高障碍物，
+                      采光时间减少了约 {{ obstacle_reduction }} 小时。</p>
+                    {% endif %}
+                </div>
+                
+                <div class="footer-buttons">
+                    <a href="{{ url_for('daylight_calculator') }}" class="btn btn-primary">
+                        <i class="fas fa-calculator me-2"></i>重新计算
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://www.leibeibei.cn/static/cdn_bootstrap/bootstrap523.bundle.min.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // 自动填充今天的日期
+            const dateInputs = document.querySelectorAll('input[type="date"]');
+            const today = new Date().toISOString().split('T')[0];
+            
+            dateInputs.forEach(input => {
+                if (!input.value) {
+                    input.value = today;
+                }
+            });
+            
+            // 重置按钮功能增强
+            const resetButtons = document.querySelectorAll('button[type="reset"]');
+            resetButtons.forEach(button => {
+                button.addEventListener('click', function(e) {
+                    // 阻止默认重置行为
+                    e.preventDefault();
+                    
+                    // 获取表单并重置
+                    const form = this.closest('form');
+                    form.reset();
+                    
+                    // 重新填充今天的日期
+                    const dateInput = form.querySelector('input[type="date"]');
+                    if (dateInput) {
+                        dateInput.value = today;
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html> 
